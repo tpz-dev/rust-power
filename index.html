@@ -3,777 +3,907 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Rust — Đánh giá công nghệ cho backend</title>
-<meta name="claude:search" content="Bộ slide kỹ thuật bằng tiếng Việt giới thiệu ngôn ngữ Rust cho đội ngũ backend, trình bày dưới dạng reveal.js nền tối với 14 slide điều hướng bằng phím mũi tên. Nội dung gồm ownership và borrowing, xử lý lỗi và concurrency so sánh trực diện với Go, bảng so sánh Rust với Golang, các framework web Rust như Axum, Actix-web, Rocket, Salvo, Loco, và một lộ trình đánh giá bốn giai đoạn có cổng quyết định. Có thể gọi là deck Rust vs Go hoặc tài liệu khảo sát công nghệ backend.">
-
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reset.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/plugin/highlight/monokai.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.17/index.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.0.19/index.css">
+<title>Chuyển đổi API từ Python sang Rust — Đề xuất kỹ thuật</title>
+<meta name="claude:search" content="Trang đề xuất kỹ thuật bằng tiếng Việt về việc chuyển core backend và API từ Python sang Rust, dạng single-page app nền tối với thanh điều hướng dính và cuộn theo mục. Nội dung gồm hạn chế của GIL trong Python, ownership và borrow checker, Rust không có garbage collector, bảng so sánh Python với Rust, điểm yếu như thời gian biên dịch và ramp-up, bảng rủi ro kèm cách giảm thiểu, hệ sinh thái Axum, Tokio, sqlx, và lộ trình bốn giai đoạn bấm xem được. Có thể gọi là đề xuất Python sang Rust của team API.">
 
 <style>
   :root {
-    --bg:        #0d1117;
-    --bg-soft:   #161b22;
-    --panel:     #1c2230;
-    --line:      #2a3240;
-    --ink:       #e6edf3;
-    --ink-dim:   #9aa7b4;
-    --rust:      #e07a3f;
-    --rust-soft: #f0a878;
-    --go:        #5dc9e2;
-    --ok:        #6cc78d;
-    --warn:      #e3b341;
+    --bg:       #0b0f14;
+    --bg-2:     #111820;
+    --panel:    #161f2a;
+    --line:     #243040;
+    --line-2:   #2f3e52;
+    --ink:      #e8eef5;
+    --ink-2:    #94a3b4;
+    --ink-3:    #64748b;
+    --rs:       #e07a3f;
+    --rs-soft:  #f0a878;
+    --rs-dim:   rgba(224, 122, 63, 0.12);
+    --py:       #f2c94c;
+    --warn:     #e3b341;
+    --ok:       #4fc98a;
+    --rad:      10px;
+    --nav-h:    58px;
   }
 
-  .reveal-viewport { background: var(--bg); }
+  * { box-sizing: border-box; }
 
-  .reveal {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    font-size: 26px;
+  html { scroll-behavior: smooth; scroll-padding-top: calc(var(--nav-h) + 16px); }
+
+  body {
+    margin: 0;
+    background: var(--bg);
     color: var(--ink);
-    font-weight: 400;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
   }
 
-  .reveal h1, .reveal h2, .reveal h3, .reveal h4 {
-    font-family: 'Inter', sans-serif;
-    color: #fff;
-    text-transform: none;
-    letter-spacing: -0.02em;
-    font-weight: 650;
-    margin-bottom: 0.5em;
-    line-height: 1.15;
-  }
-  .reveal h1 { font-size: 2.6em; }
-  .reveal h2 { font-size: 1.5em; }
-  .reveal h3 { font-size: 1.1em; }
-
-  .reveal .slides section { text-align: left; }
-  .reveal .slides section.center-slide { text-align: center; }
-
-  .reveal p, .reveal li { line-height: 1.5; }
-  .reveal ul { margin-left: 1em; }
-  .reveal li { margin-bottom: 0.4em; }
-  .reveal li::marker { color: var(--rust); }
-
-  .reveal strong { color: var(--rust-soft); font-weight: 600; }
-  .reveal em { color: var(--ink-dim); font-style: normal; }
-
-  /* Eyebrow label above each slide title */
-  .eyebrow {
-    font-size: 0.6em;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--rust);
-    font-weight: 600;
-    margin-bottom: 0.6em;
-    display: block;
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
   }
 
-  /* Tables */
-  .reveal table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.68em;
-    margin: 0.4em 0;
+  code, .mono {
+    font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 0.88em;
   }
-  .reveal table th {
-    text-align: left;
-    padding: 0.5em 0.7em;
+  code {
     background: var(--panel);
-    color: #fff;
-    font-weight: 600;
-    border-bottom: 2px solid var(--line);
-    white-space: nowrap;
-  }
-  .reveal table td {
-    padding: 0.45em 0.7em;
-    border-bottom: 1px solid var(--line);
-    vertical-align: top;
-  }
-  .reveal table tr:last-child td { border-bottom: none; }
-  .col-go   { color: var(--go); }
-  .col-rust { color: var(--rust-soft); }
-
-  /* Code */
-  .reveal pre {
-    width: 100%;
-    box-shadow: none;
-    font-size: 0.5em;
-    margin: 0.3em 0;
-    background: #11151c;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-  }
-  .reveal pre code {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    padding: 1em 1.1em;
-    border-radius: 8px;
-    max-height: 480px;
-    line-height: 1.45;
-    background: transparent;
-  }
-  .reveal code:not(pre code) {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 0.85em;
-    background: var(--panel);
-    color: var(--rust-soft);
-    padding: 0.1em 0.35em;
+    color: var(--rs-soft);
+    padding: 0.12em 0.4em;
     border-radius: 4px;
-  }
-
-  /* Two-column layout */
-  .cols {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1.2em;
-    align-items: start;
-  }
-  .cols.narrow-gap { gap: 0.8em; }
-  .col-label {
-    font-size: 0.65em;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    margin-bottom: 0.3em;
-  }
-  .col-label.go   { color: var(--go); }
-  .col-label.rust { color: var(--rust); }
-
-  /* Cards */
-  .cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-    gap: 0.7em;
-  }
-  .card {
-    background: var(--bg-soft);
     border: 1px solid var(--line);
-    border-left: 3px solid var(--rust);
-    border-radius: 6px;
-    padding: 0.7em 0.85em;
-    font-size: 0.72em;
   }
-  .card h4 {
-    font-size: 1em;
-    margin: 0 0 0.3em 0;
-    color: #fff;
-  }
-  .card p { margin: 0; color: var(--ink-dim); line-height: 1.45; }
 
-  /* Phase / roadmap */
-  .phase {
-    display: grid;
-    grid-template-columns: 7.5em 1fr;
-    gap: 0.9em;
-    align-items: start;
-    padding: 0.5em 0;
+  /* ---------- NAV ---------- */
+  nav {
+    position: sticky; top: 0; z-index: 50;
+    height: var(--nav-h);
+    background: rgba(11, 15, 20, 0.92);
+    backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--line);
-    font-size: 0.72em;
+    display: flex; align-items: center;
   }
-  .phase:last-of-type { border-bottom: none; }
-  .phase-tag {
-    color: var(--rust);
-    font-weight: 600;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.9em;
-    padding-top: 0.15em;
+  .nav-inner {
+    max-width: 1140px; margin: 0 auto; padding: 0 24px;
+    width: 100%; display: flex; align-items: center; gap: 24px;
   }
-  .phase-body strong { color: #fff; }
-  .phase-body p { margin: 0.15em 0 0 0; color: var(--ink-dim); line-height: 1.45; }
-  .gate {
-    font-size: 0.72em;
-    background: rgba(227, 179, 65, 0.09);
-    border: 1px dashed rgba(227, 179, 65, 0.45);
-    border-radius: 6px;
-    padding: 0.45em 0.8em;
-    margin: 0.35em 0;
-    color: var(--warn);
+  .brand {
+    font-weight: 700; font-size: 0.9rem; letter-spacing: -0.01em;
+    white-space: nowrap; color: var(--ink);
   }
-  .gate strong { color: var(--warn); }
+  .brand span { color: var(--rs); }
+  .nav-links {
+    display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none;
+    margin-left: auto;
+  }
+  .nav-links::-webkit-scrollbar { display: none; }
+  .nav-links a {
+    color: var(--ink-2); text-decoration: none;
+    font-size: 0.82rem; padding: 6px 11px; border-radius: 6px;
+    white-space: nowrap; transition: color .15s, background .15s;
+  }
+  .nav-links a:hover { color: var(--ink); background: var(--panel); }
+  .nav-links a.active { color: var(--rs); background: var(--rs-dim); }
 
-  /* Callout */
-  .callout {
-    background: var(--bg-soft);
-    border-left: 3px solid var(--rust);
-    border-radius: 0 6px 6px 0;
-    padding: 0.7em 1em;
-    font-size: 0.78em;
-    color: var(--ink-dim);
-    margin-top: 0.6em;
-  }
-  .callout strong { color: var(--rust-soft); }
+  /* ---------- LAYOUT ---------- */
+  .wrap { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
+  section { padding: 76px 0; border-bottom: 1px solid var(--line); }
+  section:last-of-type { border-bottom: none; }
 
-  .muted { color: var(--ink-dim); }
-  .small { font-size: 0.72em; }
-  .xsmall { font-size: 0.58em; }
-  .tick { color: var(--ok); }
-  .cross { color: var(--rust); }
-
-  /* Title slide */
-  .title-rule {
-    width: 72px; height: 4px;
-    background: var(--rust);
-    margin: 1.1em auto 1.3em;
-    border-radius: 2px;
+  .eyebrow {
+    display: inline-block;
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--rs);
+    margin-bottom: 14px;
   }
-  .title-meta {
-    font-size: 0.68em;
-    color: var(--ink-dim);
-    letter-spacing: 0.04em;
+  h1 {
+    font-size: clamp(2.1rem, 5.5vw, 3.4rem);
+    line-height: 1.1; letter-spacing: -0.03em; font-weight: 750;
+    margin: 0 0 18px;
+  }
+  h2 {
+    font-size: clamp(1.5rem, 3.2vw, 2.1rem);
+    line-height: 1.2; letter-spacing: -0.02em; font-weight: 700;
+    margin: 0 0 14px;
+  }
+  h3 {
+    font-size: 1.04rem; font-weight: 650; margin: 0 0 8px;
+    letter-spacing: -0.01em;
+  }
+  .lead { font-size: 1.08rem; color: var(--ink-2); max-width: 70ch; margin: 0 0 32px; }
+  p { margin: 0 0 14px; }
+  .muted { color: var(--ink-2); }
+  .small { font-size: 0.88rem; }
+  .xs { font-size: 0.8rem; color: var(--ink-3); }
+
+  /* ---------- HERO ---------- */
+  .hero {
+    padding: 96px 0 72px;
+    background:
+      radial-gradient(900px 420px at 15% -10%, rgba(224,122,63,0.14), transparent 70%),
+      radial-gradient(700px 360px at 92% 8%, rgba(242,201,76,0.06), transparent 70%);
+  }
+  .hero h1 span { color: var(--rs); }
+  .hero-note {
+    display: inline-flex; align-items: center; gap: 9px;
+    background: var(--panel); border: 1px solid var(--line-2);
+    border-radius: 999px; padding: 6px 15px;
+    font-size: 0.8rem; color: var(--ink-2); margin-bottom: 26px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--rs); flex: none; }
+  .hero-stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 14px; margin-top: 44px;
+  }
+  .stat {
+    background: var(--bg-2); border: 1px solid var(--line);
+    border-radius: var(--rad); padding: 18px 20px;
+  }
+  .stat .n {
+    font-size: 1.7rem; font-weight: 750; color: var(--rs);
+    letter-spacing: -0.03em; line-height: 1.1;
+  }
+  .stat .l { font-size: 0.82rem; color: var(--ink-2); margin-top: 4px; }
+
+  /* ---------- CARDS ---------- */
+  .grid { display: grid; gap: 16px; }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .g4 { grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); }
+
+  .card {
+    background: var(--bg-2); border: 1px solid var(--line);
+    border-radius: var(--rad); padding: 22px;
+  }
+  .card h3 { color: #fff; }
+  .card p:last-child { margin-bottom: 0; }
+  .card .ico {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: var(--rs-dim); border: 1px solid rgba(224,122,63,0.34);
+    display: grid; place-items: center; margin-bottom: 13px;
+    font-size: 0.85rem; font-weight: 700; color: var(--rs);
   }
 
-  .reveal .progress { color: var(--rust); }
-  .reveal .controls { color: var(--rust); }
-  .reveal .slide-number {
-    background: transparent;
-    color: var(--ink-dim);
-    font-size: 0.55em;
-    font-family: 'JetBrains Mono', monospace;
+  /* ---------- TABS ---------- */
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 22px; }
+  .tab {
+    background: var(--bg-2); border: 1px solid var(--line);
+    color: var(--ink-2); border-radius: 999px;
+    padding: 7px 16px; font-size: 0.86rem; cursor: pointer;
+    font-family: inherit; transition: all .15s;
+  }
+  .tab:hover { color: var(--ink); border-color: var(--line-2); }
+  .tab[aria-selected="true"] {
+    background: var(--rs-dim); border-color: var(--rs); color: var(--rs); font-weight: 600;
+  }
+  .panel[hidden] { display: none; }
+
+  /* ---------- TABLE ---------- */
+  .tw { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--rad); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 620px; }
+  th {
+    text-align: left; padding: 13px 16px; background: var(--panel);
+    font-weight: 650; font-size: 0.82rem; letter-spacing: 0.02em;
+    border-bottom: 1px solid var(--line-2); white-space: nowrap;
+  }
+  th.py-col { color: var(--py); }
+  th.rs-col { color: var(--rs); }
+  td { padding: 13px 16px; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--ink-2); }
+  td:first-child { color: var(--ink); font-weight: 550; }
+  tr:last-child td { border-bottom: none; }
+
+  /* ---------- GIL VISUAL ---------- */
+  .gil {
+    background: var(--bg-2); border: 1px solid var(--line);
+    border-radius: var(--rad); padding: 24px;
+  }
+  .threads { display: grid; gap: 10px; margin: 18px 0 14px; }
+  .thread { display: grid; grid-template-columns: 86px 1fr; align-items: center; gap: 12px; }
+  .thread .tn { font-size: 0.8rem; color: var(--ink-2); }
+  .track {
+    height: 26px; background: var(--panel); border-radius: 6px;
+    border: 1px solid var(--line); position: relative; overflow: hidden;
+  }
+  .slot {
+    position: absolute; top: 0; bottom: 0;
+    background: var(--rs-dim); border-right: 1px solid var(--line);
+  }
+  .slot.run { background: var(--rs); }
+  .slot.run::after {
+    content: 'chạy'; position: absolute; inset: 0;
+    display: grid; place-items: center;
+    font-size: 0.64rem; font-weight: 700; color: #2a1206;
+  }
+  .slot.wait::after {
+    content: 'chờ GIL'; position: absolute; inset: 0;
+    display: grid; place-items: center;
+    font-size: 0.64rem; color: var(--ink-3);
+  }
+  .gil-ctl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+  .btn {
+    background: var(--rs-dim); border: 1px solid var(--rs); color: var(--rs);
+    border-radius: 7px; padding: 8px 17px; font-size: 0.86rem; font-weight: 600;
+    cursor: pointer; font-family: inherit; transition: all .15s;
+  }
+  .btn:hover { background: rgba(224,122,63,0.22); }
+  .btn.ghost { background: transparent; border-color: var(--line-2); color: var(--ink-2); }
+  .btn.ghost:hover { color: var(--ink); border-color: var(--ink-3); }
+  .btn[aria-pressed="true"] { background: var(--rs); color: #2a1206; }
+
+  /* ---------- MEMORY BARS ---------- */
+  .bars { display: grid; gap: 16px; margin-top: 20px; }
+  .bar-row .bl { display: flex; justify-content: space-between; font-size: 0.86rem; margin-bottom: 6px; }
+  .bar-row .bl b { color: var(--ink); font-weight: 650; }
+  .bar { height: 12px; background: var(--panel); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); }
+  .bar i { display: block; height: 100%; border-radius: 999px; }
+  .bar i.rs { background: var(--rs); }
+  .bar i.gc { background: var(--warn); }
+
+  /* ---------- TIMELINE ---------- */
+  .tl { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .ph {
+    background: var(--bg-2); border: 1px solid var(--line);
+    border-radius: var(--rad); padding: 20px; cursor: pointer;
+    text-align: left; font-family: inherit; color: inherit;
+    transition: all .18s; position: relative;
+  }
+  .ph:hover { border-color: var(--line-2); transform: translateY(-2px); }
+  .ph[aria-expanded="true"] { border-color: var(--rs); background: var(--rs-dim); }
+  .ph .pn {
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em;
+    color: var(--rs); text-transform: uppercase;
+  }
+  .ph .pt { font-size: 1.1rem; font-weight: 650; margin: 7px 0 3px; color: #fff; }
+  .ph .pd { font-size: 0.82rem; color: var(--ink-2); }
+  .ph-body {
+    margin-top: 16px; background: var(--bg-2);
+    border: 1px solid var(--line); border-left: 3px solid var(--rs);
+    border-radius: var(--rad); padding: 22px;
+  }
+  .ph-body[hidden] { display: none; }
+
+  /* ---------- CALLOUT ---------- */
+  .note {
+    background: var(--panel); border: 1px solid var(--line-2);
+    border-left: 3px solid var(--rs);
+    border-radius: 0 var(--rad) var(--rad) 0;
+    padding: 16px 20px; font-size: 0.9rem; color: var(--ink-2);
+    margin: 22px 0 0;
+  }
+  .note strong { color: var(--rs-soft); }
+  .note.warn { border-left-color: var(--warn); }
+  .note.warn strong { color: var(--warn); }
+
+  .todo {
+    display: inline-block; background: rgba(227,179,65,0.12);
+    border: 1px dashed rgba(227,179,65,0.5); color: var(--warn);
+    border-radius: 5px; padding: 1px 8px; font-size: 0.85em;
+  }
+
+  ul.clean { list-style: none; padding: 0; margin: 0; }
+  ul.clean li {
+    padding-left: 22px; position: relative; margin-bottom: 9px;
+    color: var(--ink-2); font-size: 0.93rem;
+  }
+  ul.clean li::before {
+    content: ''; position: absolute; left: 4px; top: 10px;
+    width: 5px; height: 5px; border-radius: 50%; background: var(--rs);
+  }
+  ul.clean li b { color: var(--ink); font-weight: 600; }
+
+  /* ---------- STEPS ---------- */
+  .steps { display: grid; gap: 14px; }
+  .step {
+    display: grid; grid-template-columns: 42px 1fr; gap: 16px;
+    background: var(--bg-2); border: 1px solid var(--line);
+    border-radius: var(--rad); padding: 20px 22px; align-items: start;
+  }
+  .step .sn {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: var(--rs); color: #2a1206;
+    display: grid; place-items: center; font-weight: 750; font-size: 0.9rem;
+  }
+
+  footer {
+    padding: 44px 0 64px; color: var(--ink-3); font-size: 0.84rem;
+    border-top: 1px solid var(--line);
+  }
+
+  @media (max-width: 760px) {
+    .nav-links { margin-left: 0; }
+    .brand { display: none; }
+    section { padding: 56px 0; }
+    .hero { padding: 64px 0 52px; }
+    .thread { grid-template-columns: 66px 1fr; }
   }
 </style>
 </head>
 <body>
-<div class="reveal">
-<div class="slides">
 
-<!-- 1. BÌA -->
-<section class="center-slide" data-background-gradient="linear-gradient(145deg, #0d1117 0%, #1a1410 100%)">
-  <h1 style="margin-bottom:0">Rust</h1>
-  <div class="title-rule"></div>
-  <h3 style="font-weight:400; color:var(--ink-dim); font-size:1.15em">Đánh giá công nghệ cho backend</h3>
-  <p class="title-meta" style="margin-top:2em">
-    Team API &nbsp;·&nbsp; Tháng 12 / 2026<br>
-    <span style="color:var(--rust)">Tài liệu khảo sát — chưa phải đề xuất triển khai</span>
-  </p>
-  <aside class="notes">
-    Mở đầu: nói rõ ngay đây là buổi khảo sát công nghệ. Không ai phải viết Rust sau buổi này.
-    Mục tiêu duy nhất: cả team hiểu Rust đủ để quyết định có đáng bỏ 2–3 tuần làm PoC hay không.
-  </aside>
-</section>
-
-<!-- 2. MỤC TIÊU & PHẠM VI -->
-<section>
-  <span class="eyebrow">01 — Khung buổi trình bày</span>
-  <h2>Mục tiêu &amp; phạm vi</h2>
-  <div class="cols">
-    <div>
-      <div class="col-label" style="color:var(--ok)">Buổi này LÀ</div>
-      <ul class="small">
-        <li>Hiểu Rust giải quyết vấn đề gì, bằng cách nào</li>
-        <li>So sánh thẳng với Go trên các trục mà team đang quan tâm</li>
-        <li>Nắm bản đồ framework &amp; ecosystem backend của Rust</li>
-        <li>Thống nhất một lộ trình <strong>đánh giá</strong> có tiêu chí đo được</li>
-      </ul>
-    </div>
-    <div>
-      <div class="col-label" style="color:var(--rust)">Buổi này KHÔNG LÀ</div>
-      <ul class="small">
-        <li>Đề xuất thay Go bằng Rust</li>
-        <li>Thay đổi lộ trình Python → Go đang chạy</li>
-        <li>Cam kết timeline hay nhân sự</li>
-        <li>Kết luận "ngôn ngữ nào tốt hơn"</li>
-      </ul>
+<nav>
+  <div class="nav-inner">
+    <div class="brand">Python <span>&rarr;</span> Rust</div>
+    <div class="nav-links" id="navlinks">
+      <a href="#thach-thuc">Thách thức</a>
+      <a href="#rust-la-gi">Rust là gì</a>
+      <a href="#ky-thuat">Kỹ thuật</a>
+      <a href="#diem-yeu">Điểm yếu</a>
+      <a href="#so-sanh">So sánh</a>
+      <a href="#rui-ro">Rủi ro</a>
+      <a href="#lo-trinh">Lộ trình</a>
+      <a href="#de-xuat">Đề xuất</a>
     </div>
   </div>
-  <div class="callout">
-    <strong>Kết quả mong đợi cuối buổi:</strong> một quyết định duy nhất — có duyệt Phase 0 (2 người, 2–3 tuần học &amp; thử) hay không. Trả lời "không" cũng là kết quả hợp lệ.
-  </div>
-  <aside class="notes">
-    Nhấn mạnh cột phải. Nếu không rào trước, mọi người sẽ nghe phần lộ trình như một thông báo đổi hướng.
-  </aside>
-</section>
+</nav>
 
-<!-- 3. RUST LÀ GÌ -->
-<section>
-  <span class="eyebrow">02 — Nền tảng</span>
-  <h2>Rust là gì</h2>
-  <ul class="small">
-    <li>Ngôn ngữ hệ thống, biên dịch ra <strong>native binary</strong>, không VM, không runtime nặng</li>
-    <li><strong>Không garbage collector.</strong> An toàn bộ nhớ được chứng minh ở compile time, không phải ở runtime</li>
-    <li>Ổn định từ 1.0 (2015), chu kỳ release 6 tuần, cam kết backward compatibility qua edition</li>
-    <li>Bản stable gần nhất: <strong>Rust 1.100</strong> — phát hành 12/11/2026, lần đầu lên số phiên bản ba chữ số, kèm việc ổn định never type <code>!</code> sau 10 năm</li>
-  </ul>
-  <div class="cards" style="grid-template-columns:repeat(3,1fr); margin-top:0.5em">
-    <div class="card">
-      <h4>Hạ tầng</h4>
-      <p>Linux kernel, Android, Windows components, Cloudflare Pingora, AWS Firecracker</p>
+<!-- HERO -->
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="hero-note"><span class="dot"></span> Đề xuất kỹ thuật &middot; Team API &middot; Tháng 12/2026</div>
+    <h1>Chuyển đổi core backend &amp; API<br>từ Python sang <span>Rust</span></h1>
+    <p class="lead">Rust là gì, vì sao đáng cân nhắc với hệ thống API hiện tại, những đánh đổi phải chấp nhận — trong đó có một cái giá rất thật về thời gian học — và lộ trình chuyển đổi từng phần có thể đảo ngược ở mỗi bước.</p>
+    <div class="hero-stats">
+      <div class="stat"><div class="n">2015</div><div class="l">Năm Rust ra bản ổn định 1.0</div></div>
+      <div class="stat"><div class="n">Không GC</div><div class="l">An toàn bộ nhớ kiểm tra lúc biên dịch</div></div>
+      <div class="stat"><div class="n">1 file</div><div class="l">Binary, chạy không cần runtime</div></div>
+      <div class="stat"><div class="n">4 giai đoạn</div><div class="l">Lộ trình chuyển đổi đề xuất</div></div>
     </div>
-    <div class="card">
-      <h4>Backend sản phẩm</h4>
-      <p>Discord (Read States), Dropbox, Figma, 1Password, nhiều proxy/gateway</p>
-    </div>
-    <div class="card">
-      <h4>Mức dùng thực tế</h4>
-      <p>Khảo sát State of Rust 2025 của JetBrains: 26% dùng trong dự án chuyên nghiệp, 53% đang học</p>
+    <div class="note warn">
+      <strong>Đây là đề xuất để thảo luận, chưa phải quyết định.</strong> Các số liệu hiệu năng trong tài liệu này cần được đo lại trên service thật của team trước khi đưa vào báo cáo — chỗ nào chưa có số, tài liệu để trống rõ ràng thay vì điền ước lượng.
     </div>
   </div>
-  <aside class="notes">
-    Điểm cần đọng lại: Rust không còn là ngôn ngữ thí nghiệm. Nhưng tỷ lệ "đang học" cao gấp đôi tỷ lệ "dùng chuyên nghiệp" —
-    đó chính là rào cản ramp-up mà slide 12 sẽ nói.
-  </aside>
-</section>
+</header>
 
-<!-- 4. OWNERSHIP -->
-<section>
-  <span class="eyebrow">03 — Mô hình cốt lõi</span>
-  <h2>Ownership, borrowing, lifetime</h2>
-  <p class="small muted" style="margin-top:-0.3em">Mỗi giá trị có đúng một chủ sở hữu. Hết scope của chủ → giải phóng. Compiler kiểm tra, không có GC nào chạy lúc runtime.</p>
-  <div class="cols narrow-gap">
-    <div>
-      <div class="col-label rust">Move — chuyển quyền sở hữu</div>
-<pre><code class="language-rust" data-trim>fn main() {
-    let s = String::from("hello");
-    consume(s);          // s được MOVE vào consume
-    // println!("{s}");  // ❌ compile error:
-                         //    borrow of moved value
-}
+<!-- THÁCH THỨC -->
+<section id="thach-thuc">
+  <div class="wrap">
+    <span class="eyebrow">01 — Bối cảnh</span>
+    <h2>Những thách thức khi scale với Python</h2>
+    <p class="lead">Bốn điểm đau phổ biến khi service Python lớn dần. Phần này nên được thay bằng số liệu thực tế của team khi trình bày.</p>
 
-fn consume(s: String) {
-    println!("{s}");
-}   // s bị drop ở đây, bộ nhớ được giải phóng
-</code></pre>
-    </div>
-    <div>
-      <div class="col-label rust">Borrow — cho vay, không chuyển</div>
-<pre><code class="language-rust" data-trim>fn main() {
-    let mut s = String::from("hello");
-    println!("{}", len(&amp;s));   // vay bất biến
-    append(&amp;mut s);            // vay khả biến
-    println!("{s}");           // ✅ s vẫn còn
-}
-
-fn len(s: &amp;str) -&gt; usize { s.len() }
-fn append(s: &amp;mut String) { s.push_str(" world"); }
-</code></pre>
-    </div>
-  </div>
-  <div class="callout">
-    Quy tắc nền: tại một thời điểm, một giá trị có <strong>nhiều reference bất biến</strong> <em>hoặc</em> <strong>đúng một reference khả biến</strong> — không bao giờ cả hai. Đây là lý do data race bị loại bỏ ngay ở compile time.
-  </div>
-  <aside class="notes">
-    Đây là slide dev mới sẽ "đánh nhau" với compiler nhiều nhất trong 2–4 tuần đầu. Nói thật điều đó.
-  </aside>
-</section>
-
-<!-- 5. KHÔNG GC -->
-<section>
-  <span class="eyebrow">04 — Hệ quả vận hành</span>
-  <h2>Không GC nghĩa là gì trên production</h2>
-  <div class="cols">
-    <div>
-      <ul class="small">
-        <li><strong>Tail latency phẳng.</strong> Không có stop-the-world pause, nên p99/p999 không có gai do GC</li>
-        <li><strong>RAM thấp và dự đoán được.</strong> Không cần headroom cho GC; allocation do code quyết định</li>
-        <li><strong>Đổi lại:</strong> lập trình viên phải trả cái giá đó ở compile time — và ở thời gian học</li>
-      </ul>
-      <div class="callout" style="font-size:0.72em">
-        Case study hay được dẫn nhất: Discord chuyển service <strong>Read States</strong> từ Go sang Rust. Bản Go có gai latency do GC phải quét một cache in-memory rất lớn; bản Rust không có hiện tượng đó.
+    <div class="grid g4">
+      <div class="card">
+        <div class="ico">01</div>
+        <h3>Concurrency</h3>
+        <p class="small muted">GIL hạn chế xử lý song song thực sự. Event loop chạy trên một thread, nên một đoạn code blocking làm chậm cả service.</p>
+      </div>
+      <div class="card">
+        <div class="ico">02</div>
+        <h3>Hiệu năng</h3>
+        <p class="small muted">Cùng một tải thường cần nhiều CPU và RAM hơn, kéo theo chi phí hạ tầng.</p>
+      </div>
+      <div class="card">
+        <div class="ico">03</div>
+        <h3>Triển khai</h3>
+        <p class="small muted">Phụ thuộc môi trường Python và virtualenv; image Docker thường nặng.</p>
+      </div>
+      <div class="card">
+        <div class="ico">04</div>
+        <h3>Kiểm soát kiểu</h3>
+        <p class="small muted">Type hint không được ép buộc khi chạy; nhiều lỗi kiểu chỉ lộ ra lúc runtime.</p>
       </div>
     </div>
-    <div>
-      <div class="col-label" style="color:var(--ink-dim)">Hình dung p99 dưới tải</div>
-      <svg viewBox="0 0 320 190" style="width:100%; margin-top:0.2em">
-        <line x1="34" y1="150" x2="310" y2="150" stroke="#2a3240" stroke-width="1"/>
-        <line x1="34" y1="18" x2="34" y2="150" stroke="#2a3240" stroke-width="1"/>
-        <text x="4" y="24" fill="#9aa7b4" font-size="9" font-family="monospace">p99</text>
-        <text x="150" y="172" fill="#9aa7b4" font-size="9" font-family="monospace">thời gian</text>
-        <polyline fill="none" stroke="#5dc9e2" stroke-width="2"
-          points="34,120 60,118 72,46 84,117 110,119 134,122 146,30 158,120 186,118 210,121 222,52 234,119 262,120 286,118 310,120"/>
-        <polyline fill="none" stroke="#e07a3f" stroke-width="2"
-          points="34,134 70,133 110,135 150,133 190,134 230,133 270,135 310,134"/>
-        <text x="46" y="38" fill="#5dc9e2" font-size="9" font-family="monospace">GC pause</text>
-        <text x="200" y="146" fill="#e07a3f" font-size="9" font-family="monospace">Rust</text>
-        <text x="258" y="112" fill="#5dc9e2" font-size="9" font-family="monospace">Go</text>
-      </svg>
-      <p class="xsmall muted">Hình minh họa dạng định tính, không phải số đo của hệ thống mình. Số thật chỉ có sau PoC ở Phase 1.</p>
+
+    <div class="note">Câu hỏi đặt ra: <strong>Rust có phù hợp hơn với nhu cầu API hiện tại không?</strong></div>
+
+    <h3 style="margin-top:48px; font-size:1.25rem">GIL: vì sao thread Python không chạy song song?</h3>
+    <div class="grid g2" style="margin-top:18px; align-items:start">
+      <div>
+        <ul class="clean">
+          <li>CPython có một <b>khóa toàn cục (GIL)</b> bảo vệ bytecode và bộ đếm tham chiếu.</li>
+          <li>Chỉ thread đang giữ GIL mới được chạy Python tại một thời điểm.</li>
+          <li>Khi chờ I/O (DB, HTTP), thread <b>nhả GIL</b> — nên tác vụ I/O-bound vẫn ổn.</li>
+          <li>Tác vụ <b>CPU-bound</b> gần như chạy tuần tự; thêm thread không làm nhanh hơn.</li>
+        </ul>
+        <div class="note">Hệ quả với API: request CPU nặng (parse, mã hóa, tính toán) phải xếp hàng sau GIL. Rust không có GIL — và hơn thế, compiler chặn data race ngay lúc biên dịch qua <code>Send</code> và <code>Sync</code>, nên chạy song song thật mà không đánh đổi an toàn.</div>
+      </div>
+      <div class="gil">
+        <div class="small" style="color:var(--ink-2)" id="gilCaption">Ba thread Python, tác vụ CPU-bound</div>
+        <div class="threads" id="gilThreads"></div>
+        <div class="xs">Mỗi ô là một lát thời gian. Chỉ một thread giữ GIL tại mỗi thời điểm, các thread còn lại xếp hàng.</div>
+        <div class="gil-ctl">
+          <button class="btn" id="gilPlay" aria-pressed="false">Chạy mô phỏng</button>
+          <button class="btn ghost" id="gilMode" aria-pressed="false">Chuyển sang Rust (không GIL)</button>
+        </div>
+      </div>
     </div>
   </div>
 </section>
 
-<!-- 6. ERROR HANDLING -->
-<section>
-  <span class="eyebrow">05 — So sánh trực diện</span>
-  <h2>Xử lý lỗi</h2>
-  <div class="cols narrow-gap">
-    <div>
-      <div class="col-label go">Go — if err != nil</div>
-<pre><code class="language-go" data-trim>func GetUser(ctx context.Context, db *sql.DB,
-    id int64) (*User, error) {
+<!-- RUST LÀ GÌ -->
+<section id="rust-la-gi">
+  <div class="wrap">
+    <span class="eyebrow">02 — Giới thiệu</span>
+    <h2>Rust là gì</h2>
+    <p class="lead">Ngôn ngữ hệ thống, biên dịch ra mã máy, kiểu tĩnh. Ổn định từ 1.0 năm 2015, chu kỳ release 6 tuần. Bản stable gần nhất là Rust 1.100, phát hành 12/11/2026.</p>
 
-    var u User
-    err := db.QueryRowContext(ctx,
-        `SELECT id, name FROM users WHERE id = $1`, id,
-    ).Scan(&amp;u.ID, &amp;u.Name)
+    <ul class="clean" style="max-width:76ch">
+      <li><b>Không garbage collector.</b> An toàn bộ nhớ được chứng minh lúc biên dịch, không phải lúc chạy.</li>
+      <li>Biên dịch ra <b>một file binary</b>, không VM, không runtime nặng.</li>
+      <li>Cam kết tương thích qua cơ chế edition: code cũ thường vẫn biên dịch khi nâng phiên bản.</li>
+      <li>Đang chạy thật ở hạ tầng lớn: Linux kernel, Android, Cloudflare Pingora, AWS Firecracker, Discord.</li>
+    </ul>
 
-    if errors.Is(err, sql.ErrNoRows) {
-        return nil, ErrUserNotFound
-    }
-    if err != nil {
-        return nil, fmt.Errorf("get user: %w", err)
-    }
-    return &amp;u, nil
-}
-</code></pre>
-    </div>
-    <div>
-      <div class="col-label rust">Rust — Result + toán tử ?</div>
-<pre><code class="language-rust" data-trim>async fn get_user(db: &amp;PgPool, id: i64)
-    -&gt; Result&lt;User, AppError&gt; {
-
-    let user = sqlx::query_as!(
-        User,
-        "SELECT id, name FROM users WHERE id = $1",
-        id,
-    )
-    .fetch_optional(db)
-    .await?                        // lỗi DB tự lan ra
-    .ok_or(AppError::UserNotFound)?; // None -&gt; 404
-
-    Ok(user)
-}
-</code></pre>
+    <h3 style="margin-top:44px; font-size:1.25rem">Sáu điểm mạnh chính</h3>
+    <div class="grid g3" style="margin-top:18px">
+      <div class="card"><h3>An toàn bộ nhớ</h3><p class="small muted">Ownership và borrow checker loại bỏ use-after-free, double free và data race ngay ở compile time.</p></div>
+      <div class="card"><h3>Tail latency phẳng</h3><p class="small muted">Không GC nên không có stop-the-world pause; p99 và p999 không có gai do thu gom.</p></div>
+      <div class="card"><h3>Mật độ bộ nhớ cao</h3><p class="small muted">Không cần headroom cho GC; allocation do code quyết định, RAM dự đoán được.</p></div>
+      <div class="card"><h3>Kiểu tĩnh rất chặt</h3><p class="small muted"><code>Result</code> và <code>Option</code> buộc xử lý lỗi và giá trị rỗng — compiler không cho bỏ quên.</p></div>
+      <div class="card"><h3>Công cụ đi kèm</h3><p class="small muted"><code>cargo</code>, <code>clippy</code>, <code>rustfmt</code>, <code>rust-analyzer</code> — một bộ thống nhất, không phải ghép từ nhiều nguồn.</p></div>
+      <div class="card"><h3>Triển khai đơn giản</h3><p class="small muted">Binary tĩnh, image <code>distroless</code> hoặc <code>scratch</code>, khởi động nhanh, hợp Kubernetes.</p></div>
     </div>
   </div>
-  <table>
-    <tr>
-      <th style="width:34%">Điểm khác biệt</th>
-      <th class="col-go" style="width:33%">Go</th>
-      <th class="col-rust" style="width:33%">Rust</th>
-    </tr>
-    <tr>
-      <td>Bỏ quên lỗi</td>
-      <td>Biên dịch được, lỗi bị trôi</td>
-      <td><span class="tick">Compiler chặn</span> — <code>Result</code> không dùng là warning/error</td>
-    </tr>
-    <tr>
-      <td>Giá trị rỗng</td>
-      <td><code>nil</code> — panic lúc runtime nếu quên check</td>
-      <td><code>Option</code> — buộc xử lý nhánh <code>None</code></td>
-    </tr>
-    <tr>
-      <td>Độ dài code</td>
-      <td>Dài, lặp, nhưng đọc là hiểu</td>
-      <td>Ngắn, nhưng <code>?</code> và <code>From</code> ẩn luồng lỗi</td>
-    </tr>
-  </table>
-  <aside class="notes">
-    Đây là slide thuyết phục dev nhất: cùng một bug "quên check nil/err", một bên ra production, một bên không compile được.
-  </aside>
 </section>
 
-<!-- 7. CONCURRENCY -->
-<section>
-  <span class="eyebrow">06 — So sánh trực diện</span>
-  <h2>Mô hình concurrency</h2>
-  <div class="cols narrow-gap">
-    <div>
-      <div class="col-label go">Go — goroutine + channel</div>
-<pre><code class="language-go" data-trim>results := make(chan Result, len(ids))
+<!-- KỸ THUẬT -->
+<section id="ky-thuat">
+  <div class="wrap">
+    <span class="eyebrow">03 — Đi sâu</span>
+    <h2>Năm điểm kỹ thuật đáng chú ý</h2>
+    <p class="lead">Chọn từng mục để xem chi tiết.</p>
 
-for _, id := range ids {
-    go func(id int64) {
-        results &lt;- fetch(ctx, id)   // ~2KB stack
-    }(id)
-}
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true"  data-p="p1">Ownership</button>
+      <button class="tab" role="tab" aria-selected="false" data-p="p2">Hiệu năng</button>
+      <button class="tab" role="tab" aria-selected="false" data-p="p3">Xử lý lỗi</button>
+      <button class="tab" role="tab" aria-selected="false" data-p="p4">Concurrency</button>
+      <button class="tab" role="tab" aria-selected="false" data-p="p5">Toolchain &amp; ecosystem</button>
+    </div>
 
-for i := 0; i &lt; len(ids); i++ {
-    r := &lt;-results
-    // ...
-}
-</code></pre>
-      <ul class="xsmall" style="margin-top:0.2em">
-        <li>Runtime tự schedule, nằm trong ngôn ngữ</li>
-        <li>Blocking call là chuyện bình thường</li>
-        <li>Rủi ro: goroutine leak, data race chỉ thấy khi chạy <code>-race</code></li>
+    <div class="panel" id="p1">
+      <div class="grid g2" style="align-items:start">
+        <div>
+          <h3 style="font-size:1.15rem">Ownership, borrowing, lifetime</h3>
+          <ul class="clean">
+            <li>Mỗi giá trị có <b>đúng một chủ sở hữu</b>. Hết scope của chủ thì bộ nhớ được giải phóng.</li>
+            <li>Không cần GC, cũng không cần <code>malloc</code>/<code>free</code> thủ công — compiler chèn điểm giải phóng.</li>
+            <li>Tại một thời điểm: <b>nhiều reference bất biến</b> hoặc <b>đúng một reference khả biến</b>, không bao giờ cả hai.</li>
+            <li>Chính quy tắc đó loại bỏ data race ngay ở compile time, không cần race detector lúc chạy.</li>
+          </ul>
+          <div class="note warn">Đây cũng là phần dev mới sẽ vật lộn nhiều nhất trong vài tuần đầu. Mục Điểm yếu nói rõ cái giá này.</div>
+        </div>
+        <div class="card">
+          <div class="small" style="color:var(--ink-2); margin-bottom:4px">Một lớp lỗi bị dịch chuyển</div>
+          <div class="bars">
+            <div class="bar-row">
+              <div class="bl"><span>Python — lỗi lộ ra lúc chạy</span><b>runtime</b></div>
+              <div class="bar"><i class="gc" style="width:100%"></i></div>
+            </div>
+            <div class="bar-row">
+              <div class="bl"><span>Rust — lỗi bị chặn lúc build</span><b>compile time</b></div>
+              <div class="bar"><i class="rs" style="width:34%"></i></div>
+            </div>
+          </div>
+          <p class="xs" style="margin-top:14px">Không phải Rust ít lỗi hơn, mà lỗi bị đẩy về phía trước: thời gian sửa chuyển từ lúc on-call sang lúc viết code.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="p2" hidden>
+      <h3 style="font-size:1.15rem">Biên dịch native, không GC, không GIL</h3>
+      <ul class="clean" style="max-width:76ch">
+        <li>Code được biên dịch thành <b>mã máy</b>, không qua interpreter.</li>
+        <li>Không có GC nên <b>không có stop-the-world pause</b> — p99/p999 phẳng dưới tải.</li>
+        <li>RAM thấp và dự đoán được: không cần headroom cho bộ thu gom.</li>
+        <li>Trong TechEmpower Framework Benchmarks, framework Rust như Actix-web thường nằm nhóm đầu về throughput thô.</li>
+      </ul>
+      <div class="tw" style="margin-top:20px">
+        <table>
+          <tr><th>Chỉ số</th><th class="py-col">Python (FastAPI)</th><th class="rs-col">Rust (Axum)</th><th>Nguồn số</th></tr>
+          <tr><td>Thời gian khởi động</td><td><span class="todo">cần đo</span></td><td><span class="todo">cần đo</span></td><td class="xs">Đo trên service thật</td></tr>
+          <tr><td>RAM mỗi pod</td><td><span class="todo">cần đo</span></td><td><span class="todo">cần đo</span></td><td class="xs">Đo trên service thật</td></tr>
+          <tr><td>CPU ở tải mục tiêu</td><td><span class="todo">cần đo</span></td><td><span class="todo">cần đo</span></td><td class="xs">Đo trên service thật</td></tr>
+          <tr><td>p99 latency</td><td><span class="todo">cần đo</span></td><td><span class="todo">cần đo</span></td><td class="xs">Đo trên service thật</td></tr>
+        </table>
+      </div>
+      <div class="note warn"><strong>Cố ý để trống.</strong> Benchmark công bố trên mạng lệch nhau rất mạnh tùy bài test, và với API I/O-bound thì khoảng cách thường nhỏ hơn nhiều so với con số hello-world. Điền số thật vào đây ở giai đoạn Pilot, đo trên endpoint của team.</div>
+    </div>
+
+    <div class="panel" id="p3" hidden>
+      <h3 style="font-size:1.15rem">Result và Option: lỗi không bị bỏ quên</h3>
+      <ul class="clean" style="max-width:76ch">
+        <li>Hàm có thể lỗi trả về <code>Result&lt;T, E&gt;</code>; toán tử <code>?</code> lan lỗi lên trên mà không cần viết dài.</li>
+        <li>Không có <code>None</code> ngầm: giá trị rỗng là <code>Option&lt;T&gt;</code>, compiler buộc xử lý nhánh rỗng.</li>
+        <li>Bỏ quên một <code>Result</code> là <b>warning hoặc lỗi biên dịch</b>, không phải một dòng log bị trôi.</li>
+        <li>Khi refactor đổi signature hay tên field, compiler chỉ ra mọi chỗ cần sửa.</li>
+      </ul>
+      <div class="note">So với Python: cùng một bug "quên check <code>None</code>", một bên ra production, một bên không build được. Đây là lợi ích lớn nhất khi codebase lớn dần và nhiều người cùng sửa.</div>
+    </div>
+
+    <div class="panel" id="p4" hidden>
+      <h3 style="font-size:1.15rem">async/await trên Tokio</h3>
+      <ul class="clean" style="max-width:76ch">
+        <li>Runtime là <b>thư viện</b> (Tokio), chọn và cấu hình được, không bị gắn cứng vào ngôn ngữ.</li>
+        <li>Task async là zero-cost: hàng chục nghìn kết nối đồng thời không cần một thread mỗi kết nối.</li>
+        <li>Data race bị chặn ở compile time qua <code>Send</code> và <code>Sync</code> — không cần chạy race detector.</li>
+        <li><b>Bẫy cần biết:</b> một lời gọi blocking trong async làm nghẽn thread của runtime. Phải bọc trong <code>spawn_blocking</code>.</li>
+      </ul>
+      <div class="note warn">Cái bẫy blocking ở trên là nguyên nhân sự cố phổ biến nhất với team mới dùng Rust async. Phải đưa vào coding standard và review ngay từ service đầu tiên.</div>
+    </div>
+
+    <div class="panel" id="p5" hidden>
+      <div class="grid g2" style="align-items:start">
+        <div>
+          <h3 style="font-size:1.15rem">Toolchain thống nhất</h3>
+          <ul class="clean">
+            <li><code>cargo</code> — build, test, quản lý dependency, chạy benchmark, tất cả một chỗ.</li>
+            <li><code>rustfmt</code> — format một chuẩn duy nhất, không tranh luận style.</li>
+            <li><code>clippy</code> — hơn 700 lint, bắt nhiều lỗi logic chứ không chỉ style.</li>
+            <li><code>rust-analyzer</code> — LSP rất tốt, gợi ý và refactor chính xác.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 style="font-size:1.15rem">Hệ sinh thái cho API</h3>
+          <ul class="clean">
+            <li><b>Axum</b> (0.8.x) — mặc định cho API mới, do team Tokio làm, middleware dùng chung hệ Tower.</li>
+            <li><b>Actix-web</b> (4.12.x) — lựa chọn khi cần throughput thô cao nhất.</li>
+            <li><b>sqlx</b> kiểm tra câu SQL lúc biên dịch; <b>SeaORM</b> nếu muốn ORM đầy đủ.</li>
+            <li><b>serde</b>, <b>tracing</b>, <b>tonic</b> (gRPC), <b>utoipa</b> (sinh OpenAPI từ code).</li>
+          </ul>
+          <div class="note">Khác Python và Go: Rust không có "thư viện chuẩn đủ dùng cho API". Một service là <strong>một bộ crate được ghép lại</strong>, và lựa chọn ở bước này ảnh hưởng về sau — nên chốt trong giai đoạn Chuẩn bị.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ĐIỂM YẾU -->
+<section id="diem-yeu">
+  <div class="wrap">
+    <span class="eyebrow">04 — Nhìn thẳng</span>
+    <h2>Điểm yếu của Rust cần cân nhắc</h2>
+    <p class="lead">Phần này nặng hơn so với một đề xuất thông thường, và cố ý như vậy: cái giá của Rust nằm ở con người và thời gian, không nằm ở kỹ thuật.</p>
+
+    <div class="grid g2">
+      <div class="card">
+        <h3>Thời gian biên dịch</h3>
+        <p class="small muted">Clean build của một service vừa tính bằng phút. CI chậm hơn Python và Go đáng kể. Giảm được phần nào bằng <code>sccache</code>, chia crate, <code>cargo check</code> khi dev.</p>
+      </div>
+      <div class="card">
+        <h3>Ramp-up 1–3 tháng</h3>
+        <p class="small muted">Dev backend quen Python cần nhiều tuần để tự tin với ownership, lifetime và async. Đây là <b style="color:var(--ink)">cái giá lớn nhất</b>, và không có cách tránh — chỉ rút ngắn bằng mentor và review.</p>
+      </div>
+      <div class="card">
+        <h3>Async còn khó</h3>
+        <p class="small muted">Ràng buộc <code>Send</code>/<code>Sync</code>, lifetime trong async trait, signature framework dài và khó đọc với người mới.</p>
+      </div>
+      <div class="card">
+        <h3>Nhân sự tại Việt Nam</h3>
+        <p class="small muted">Pool Rust nhỏ hơn Python và Go rõ rệt. Nếu một người viết rồi nghỉ, phần đó dễ thành vùng không ai dám sửa — <b style="color:var(--ink)">luôn phải có ít nhất 2 người cùng nắm</b>.</p>
+      </div>
+      <div class="card">
+        <h3>Thư viện nội bộ phải viết lại</h3>
+        <p class="small muted">SDK, client và middleware chuẩn của team đang viết cho hệ cũ — phải làm lại cho Rust. Đây là công sức cộng thêm cần tính vào lộ trình.</p>
+      </div>
+      <div class="card">
+        <h3>Hệ sinh thái ML, data</h3>
+        <p class="small muted">Vẫn kém Python rất xa. Đây là lý do <b style="color:var(--ink)">service AI/data giữ nguyên Python</b>, không nằm trong phạm vi chuyển đổi.</p>
+      </div>
+    </div>
+
+    <div class="note warn"><strong>Nói thẳng:</strong> nếu team chỉ cần API nhanh hơn Python một chút với chi phí học thấp, đây không phải lựa chọn hợp lý nhất. Rust xứng đáng khi bài toán thực sự cần tail latency phẳng, mật độ bộ nhớ cao, hoặc phần CPU-bound nặng.</div>
+  </div>
+</section>
+
+<!-- SO SÁNH -->
+<section id="so-sanh">
+  <div class="wrap">
+    <span class="eyebrow">05 — Đối chiếu</span>
+    <h2>So sánh nhanh: Python và Rust cho API</h2>
+    <p class="lead">So sánh định tính, không phải benchmark.</p>
+
+    <div class="tw">
+      <table>
+        <tr>
+          <th style="width:19%">Tiêu chí</th>
+          <th class="py-col" style="width:40%">Python (Flask, Sanic, FastAPI)</th>
+          <th class="rs-col" style="width:41%">Rust (Axum, Actix-web)</th>
+        </tr>
+        <tr><td>Mô hình thực thi</td><td>Thông dịch (interpreter), chạy bytecode</td><td>Biên dịch thành mã máy trước khi chạy</td></tr>
+        <tr><td>Quản lý bộ nhớ</td><td>Tự động, đếm tham chiếu + GC</td><td>Ownership và borrow checker, không GC</td></tr>
+        <tr><td>Tail latency</td><td>Biến động theo GC và GIL</td><td>Phẳng, không stop-the-world pause</td></tr>
+        <tr><td>Concurrency</td><td>GIL; async/await cần kỷ luật khi thiết kế</td><td>async/await trên Tokio, song song thật</td></tr>
+        <tr><td>Kiểu dữ liệu</td><td>Type hint, không được ép buộc khi chạy</td><td>Kiểu tĩnh rất chặt, <code>Result</code> và <code>Option</code></td></tr>
+        <tr><td>Triển khai</td><td>Môi trường Python, dependency, image khá lớn</td><td>Một binary, image nhỏ, khởi động nhanh</td></tr>
+        <tr><td>Thời gian build</td><td><b style="color:var(--py)">Gần như tức thì</b></td><td>Chậm — clean build tính bằng phút</td></tr>
+        <tr><td>Thời gian học</td><td>Team đã quen</td><td>1–3 tháng để tự tin với async và lifetime</td></tr>
+        <tr><td>Hệ sinh thái AI/data</td><td><b style="color:var(--py)">Rất mạnh</b></td><td>Hạn chế — nên giữ service ML ở Python</td></tr>
+        <tr><td>Tuyển người tại VN</td><td>Pool lớn</td><td>Pool nhỏ, bus factor cao</td></tr>
+      </table>
+    </div>
+
+    <h3 style="margin-top:48px; font-size:1.25rem">Bốn lý do chính để chuyển</h3>
+    <div class="grid g4" style="margin-top:18px">
+      <div class="card"><div class="ico">01</div><h3>Tail latency phẳng</h3><p class="small muted">Không GC, không GIL — p99 và p999 ổn định dưới tải, quan trọng với API nằm trên đường đi của mọi request.</p></div>
+      <div class="card"><div class="ico">02</div><h3>Chi phí hạ tầng</h3><p class="small muted">RAM thấp và dự đoán được, mật độ cao hơn trên cùng một node, giảm số instance phải chạy.</p></div>
+      <div class="card"><div class="ico">03</div><h3>Một lớp bug biến mất</h3><p class="small muted">Lỗi bộ nhớ, data race, quên xử lý giá trị rỗng — bị chặn ở compile time thay vì lúc on-call.</p></div>
+      <div class="card"><div class="ico">04</div><h3>Phần CPU-bound</h3><p class="small muted">Transcode, media, crypto, nén, parse luồng lớn — nơi GIL của Python gây đau nhất.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- RỦI RO -->
+<section id="rui-ro">
+  <div class="wrap">
+    <span class="eyebrow">06 — Đánh đổi</span>
+    <h2>Rủi ro và cách giảm thiểu</h2>
+    <p class="lead">Mỗi rủi ro đều có cách xử lý cụ thể. Rủi ro lớn nhất không phải kỹ thuật, mà là đánh giá thấp thời gian học.</p>
+
+    <div class="tw">
+      <table>
+        <tr><th style="width:46%">Rủi ro</th><th class="rs-col" style="width:54%">Cách giảm thiểu</th></tr>
+        <tr><td>Ramp-up dài hơn dự kiến, tiến độ tính năng bị ảnh hưởng</td><td>Chốt ngân sách thời gian học ngay từ đầu, chọn service pilot không nằm trên đường găng</td></tr>
+        <tr><td>Dev mới vật lộn với borrow checker và lifetime</td><td>Mentor kèm cặp, khung project mẫu sẵn, review kỹ giai đoạn đầu, hạn chế generic tự viết</td></tr>
+        <tr><td>Blocking call trong async làm nghẽn runtime</td><td>Đưa quy ước <code>spawn_blocking</code> vào coding standard và checklist review ngay từ service đầu</td></tr>
+        <tr><td>Bus factor: một người viết, cả team không sửa được</td><td>Luôn có tối thiểu 2 người cùng nắm mỗi service Rust, không giao cho một cá nhân</td></tr>
+        <tr><td>CI chậm hơn, vòng lặp sửa–build–test kéo dài</td><td><code>sccache</code>, chia crate hợp lý, <code>cargo check</code> khi dev, chỉ chạy full build ở CI</td></tr>
+        <tr><td>Hai hệ thống Python và Rust chạy song song dễ lệch nhau</td><td>Contract test theo OpenAPI, so sánh response khi chạy song song</td></tr>
+        <tr><td>Dễ rơi vào viết lại toàn bộ, kéo dài tiến độ</td><td>Migrate từng phần, giữ nguyên contract API, có mốc đo lường rõ ràng</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- LỘ TRÌNH -->
+<section id="lo-trinh">
+  <div class="wrap">
+    <span class="eyebrow">07 — Kế hoạch</span>
+    <h2>Lộ trình gợi ý: 4 giai đoạn</h2>
+    <p class="lead">Bấm vào từng giai đoạn để xem chi tiết. Thời gian dài hơn một lộ trình thông thường vì đã tính phần học — đừng rút ngắn phần này.</p>
+
+    <div class="tl">
+      <button class="ph" aria-expanded="true"  data-ph="ph1"><div class="pn">Giai đoạn 1</div><div class="pt">Chuẩn bị</div><div class="pd">3–4 tuần</div></button>
+      <button class="ph" aria-expanded="false" data-ph="ph2"><div class="pn">Giai đoạn 2</div><div class="pt">Pilot</div><div class="pd">6–8 tuần</div></button>
+      <button class="ph" aria-expanded="false" data-ph="ph3"><div class="pn">Giai đoạn 3</div><div class="pt">Mở rộng</div><div class="pd">6–12 tháng</div></button>
+      <button class="ph" aria-expanded="false" data-ph="ph4"><div class="pn">Giai đoạn 4</div><div class="pt">Hoàn tất</div><div class="pd">Sau đó</div></button>
+    </div>
+
+    <div class="ph-body" id="ph1">
+      <h3 style="font-size:1.15rem">Giai đoạn 1 — Chuẩn bị · 3–4 tuần</h3>
+      <p class="muted">Đào tạo Rust cơ bản, chốt bộ crate và cấu trúc project, làm POC với một endpoint.</p>
+      <ul class="clean">
+        <li>Chốt framework (<b>Axum</b> là mặc định hợp lý) và bộ crate dùng chung: runtime, DB, log, tracing.</li>
+        <li>Dựng khung project mẫu để các service sau copy — tránh mỗi người một kiểu, vốn tốn kém hơn nhiều với Rust.</li>
+        <li>Viết coding standard, trong đó có quy ước <code>spawn_blocking</code> và cách wrap lỗi.</li>
       </ul>
     </div>
-    <div>
-      <div class="col-label rust">Rust — async/await + Tokio</div>
-<pre><code class="language-rust" data-trim>use futures::future::join_all;
-
-let futures = ids.iter()
-    .map(|id| fetch(db, *id));
-
-let results: Vec&lt;Result&lt;User, AppError&gt;&gt; =
-    join_all(futures).await;   // zero-cost task
-
-// CPU-bound hoặc blocking I/O:
-let hash = tokio::task::spawn_blocking(move || {
-    bcrypt::hash(&amp;password, 12)
-}).await??;
-</code></pre>
-      <ul class="xsmall" style="margin-top:0.2em">
-        <li>Runtime là thư viện (Tokio), chọn và cấu hình được</li>
-        <li><strong>Blocking trong async làm nghẽn thread</strong> → phải <code>spawn_blocking</code></li>
-        <li>Data race bị compiler chặn qua <code>Send</code> / <code>Sync</code></li>
+    <div class="ph-body" id="ph2" hidden>
+      <h3 style="font-size:1.15rem">Giai đoạn 2 — Pilot · 6–8 tuần</h3>
+      <p class="muted">Chọn một service nhỏ, không critical, viết lại bằng Rust, chạy song song và so sánh kết quả.</p>
+      <ul class="clean">
+        <li>Đây là lúc điền số thật vào bảng hiệu năng ở mục Kỹ thuật: p99, RSS, CPU, throughput, thời gian build CI.</li>
+        <li>Giữ nguyên contract API để so sánh response hai bên bằng shadow traffic.</li>
+        <li>Đo cả một con số ít ai đo: <b>thời gian onboard người thứ ba</b> vào codebase đó.</li>
       </ul>
     </div>
-  </div>
-</section>
-
-<!-- 8. BẢNG SO SÁNH -->
-<section>
-  <span class="eyebrow">07 — So sánh trực diện</span>
-  <h2>Rust vs Go — bảng tổng hợp</h2>
-  <table>
-    <tr>
-      <th style="width:26%">Trục</th>
-      <th class="col-go" style="width:37%">Go 1.27</th>
-      <th class="col-rust" style="width:37%">Rust 1.100</th>
-    </tr>
-    <tr><td>Quản lý bộ nhớ</td><td>Garbage collector</td><td>Ownership + borrow checker, không GC</td></tr>
-    <tr><td>Tail latency p99</td><td>Tốt, có gai khi GC quét heap lớn</td><td>Phẳng, không pause</td></tr>
-    <tr><td>Mức dùng RAM</td><td>Cao hơn (cần headroom cho GC)</td><td>Thấp hơn, kiểm soát được allocation</td></tr>
-    <tr><td>Throughput thô</td><td>Fiber, Echo ở nhóm top 20 TechEmpower</td><td>Actix-web ở nhóm top 5</td></tr>
-    <tr><td>Thời gian compile</td><td><span class="tick">Rất nhanh</span>, CI nhẹ</td><td><span class="cross">Chậm</span> — clean build tính bằng phút</td></tr>
-    <tr><td>Ramp-up dev backend</td><td>1–2 tuần là làm được việc</td><td>1–3 tháng để tự tin với async + lifetime</td></tr>
-    <tr><td>HTTP server</td><td>Có sẵn trong stdlib <code>net/http</code></td><td>Tự ghép: framework + runtime + serde</td></tr>
-    <tr><td>Generics</td><td>Từ 1.18 (2022), có generic method từ 1.27</td><td>Từ 1.0 (2015), trait system sâu</td></tr>
-    <tr><td>Tuyển người tại VN</td><td><span class="tick">Pool lớn</span></td><td><span class="cross">Pool nhỏ</span>, bus factor cao</td></tr>
-    <tr><td>Case study production</td><td>Nhiều hơn, hệ sinh thái cloud-native</td><td>Đang tăng nhanh, tập trung ở hạ tầng</td></tr>
-  </table>
-  <div class="callout" style="font-size:0.68em">
-    <strong>Cảnh báo về benchmark:</strong> các con số công bố lệch nhau rất nhiều tùy bài test. Có benchmark cho Actix-web nhanh hơn Go Fiber khoảng 1,5× ở bài hello-world, nhưng cũng có benchmark kiểu URL shortener mà Gin thắng Actix vì tải nghiêng về I/O. Với API CRUD I/O-bound, khoảng cách hai ngôn ngữ phần lớn là <strong>không đáng kể</strong>.
-  </div>
-  <aside class="notes">
-    Nếu chỉ được giữ một slide, giữ slide này. Và luôn đọc kèm đoạn cảnh báo benchmark — đừng để ai mang con số 1,5× đi báo cáo tiếp.
-  </aside>
-</section>
-
-<!-- 9. KHI NÀO CHỌN GÌ -->
-<section>
-  <span class="eyebrow">08 — Ranh giới quyết định</span>
-  <h2>Khi nào Rust, khi nào Go vẫn đúng hơn</h2>
-  <div class="cols">
-    <div>
-      <div class="col-label rust">Rust đáng cân nhắc khi…</div>
-      <ul class="small">
-        <li>GC pause <strong>phá vỡ một yêu cầu</strong>, không chỉ làm nó kém đẹp</li>
-        <li>Cache in-memory lớn trong tiến trình, bị GC quét liên tục</li>
-        <li>Phần CPU-bound thật: transcode, media, crypto, nén, parse luồng lớn</li>
-        <li>Proxy / gateway nằm trên đường đi của mọi request</li>
-        <li>Mật độ bộ nhớ quyết định số instance phải chạy</li>
-        <li>Code nhúng vào tiến trình khác: plugin, WASM, extension</li>
+    <div class="ph-body" id="ph3" hidden>
+      <h3 style="font-size:1.15rem">Giai đoạn 3 — Mở rộng · 6–12 tháng</h3>
+      <p class="muted">Migrate theo nhóm service, dùng strangler pattern, cập nhật CI/CD và monitoring.</p>
+      <ul class="clean">
+        <li>Ưu tiên service có lợi ích rõ: nằm trên đường đi của mọi request, giữ cache lớn, hoặc CPU-bound.</li>
+        <li>Service AI/data giữ nguyên Python — không nằm trong phạm vi chuyển đổi.</li>
       </ul>
     </div>
-    <div>
-      <div class="col-label go">Go vẫn là lựa chọn đúng khi…</div>
-      <ul class="small">
-        <li>Service chủ yếu là <strong>glue giữa DB, cache và queue</strong> — đúng phần lớn core API hiện tại</li>
-        <li>Nhiều người cùng sửa, người ra người vào</li>
-        <li>Time-to-market quan trọng hơn 10% hiệu năng</li>
-        <li>Cần CI nhanh, vòng lặp sửa–build–test ngắn</li>
-        <li>Đội hình trình độ không đồng đều</li>
-        <li>Kubernetes operator, CLI, tooling nội bộ</li>
-      </ul>
+    <div class="ph-body" id="ph4" hidden>
+      <h3 style="font-size:1.15rem">Giai đoạn 4 — Hoàn tất · sau đó</h3>
+      <p class="muted">Tắt dần service Python cũ, dọn hạ tầng, cập nhật tài liệu và runbook.</p>
     </div>
-  </div>
-  <div class="callout">
-    Nói gọn: <strong>Rust không phải "Go nhưng nhanh hơn".</strong> Nó đổi thời gian compile và thời gian học để lấy tail latency phẳng, mật độ bộ nhớ cao và một lớp lỗi bị chặn ở compile time. Phải có bài toán xứng với cái giá đó.
-  </div>
-</section>
 
-<!-- 10. FRAMEWORK -->
-<section>
-  <span class="eyebrow">09 — Hệ sinh thái</span>
-  <h2>Framework web của Rust</h2>
-  <table>
-    <tr>
-      <th style="width:14%">Framework</th>
-      <th style="width:12%">Bản mới</th>
-      <th style="width:38%">Đặc điểm</th>
-      <th style="width:36%">Chọn khi</th>
-    </tr>
-    <tr>
-      <td><strong>Axum</strong></td>
-      <td><code>0.8.9</code></td>
-      <td>Do team Tokio làm. Handler là async function thuần + extractor; middleware dùng <code>tower::Service</code>, dùng chung được với cả hệ Tower/Hyper</td>
-      <td><span class="tick">Mặc định cho API mới.</span> Tài liệu nhiều nhất, ecosystem khớp nhất</td>
-    </tr>
-    <tr>
-      <td><strong>Actix-web</strong></td>
-      <td><code>4.12.x</code></td>
-      <td>Có từ 2017, gốc actor model. Mỗi worker chạy runtime single-thread riêng. Nhiều crate first-party sẵn</td>
-      <td>Cần throughput thô cao nhất, hoặc đã có code Actix</td>
-    </tr>
-    <tr>
-      <td><strong>Rocket</strong></td>
-      <td><code>0.5.1</code></td>
-      <td>Khai báo route bằng attribute macro, nhiều thứ có sẵn, ít boilerplate nhất</td>
-      <td>Ưu tiên dễ viết; nhịp release chậm hơn rõ rệt</td>
-    </tr>
-    <tr>
-      <td><strong>Salvo</strong></td>
-      <td><code>0.89.x</code></td>
-      <td>Mới hơn, onboarding dễ, chú trọng các protocol hiện đại</td>
-      <td>Muốn thử hướng khác; cộng đồng còn nhỏ</td>
-    </tr>
-    <tr>
-      <td><strong>Loco</strong></td>
-      <td>—</td>
-      <td>Kiểu Rails, dựng trên Axum + SeaORM: generator, ORM, background job từ đầu</td>
-      <td>Muốn full-stack có sẵn khung, đổi lại bị ràng buộc nhiều</td>
-    </tr>
-  </table>
-  <div class="callout" style="font-size:0.7em">
-    Đồng thuận trong cộng đồng 2026 khá rõ: <strong>bắt đầu bằng Axum</strong> trừ khi có lý do cụ thể để không. Lưu ý khi đọc tài liệu cũ — Axum 0.8 đã đổi cú pháp path param từ <code>/users/:id</code> sang <code>/users/{id}</code>.
-  </div>
-</section>
-
-<!-- 11. ECOSYSTEM -->
-<section>
-  <span class="eyebrow">09 — Hệ sinh thái</span>
-  <h2>Những crate đi kèm trong một service thật</h2>
-  <p class="small muted" style="margin-top:-0.3em">Go cho sẵn gần hết trong stdlib. Với Rust, một service API là một bộ crate được ghép lại — đây là bộ phổ biến nhất:</p>
-  <div class="cards" style="grid-template-columns:repeat(3,1fr)">
-    <div class="card"><h4>tokio</h4><p>Async runtime. Gần như mặc định của cả hệ sinh thái</p></div>
-    <div class="card"><h4>hyper + tower</h4><p>Tầng HTTP và lớp middleware tái dùng được: timeout, retry, trace, limit</p></div>
-    <div class="card"><h4>serde</h4><p>Serialize/deserialize. Nhanh và kiểm tra kiểu ở compile time</p></div>
-    <div class="card"><h4>sqlx / SeaORM</h4><p><code>sqlx</code> kiểm tra câu SQL lúc compile; SeaORM là ORM đầy đủ hơn</p></div>
-    <div class="card"><h4>tracing</h4><p>Structured log + span. Nối được OpenTelemetry</p></div>
-    <div class="card"><h4>tonic</h4><p>gRPC trên Tokio, tương đương grpc-go</p></div>
-    <div class="card"><h4>utoipa</h4><p>Sinh OpenAPI từ code, hợp với Core API Portal</p></div>
-    <div class="card"><h4>redis-rs / rdkafka</h4><p>Client Redis và Kafka, bản async</p></div>
-    <div class="card"><h4>criterion</h4><p>Benchmark có thống kê — cần cho Phase 1</p></div>
-  </div>
-  <div class="callout" style="font-size:0.7em">
-    Việc phải tự chọn và ghép những mảnh này là <strong>chi phí thật</strong>, không phải chi tiết nhỏ. Với Go, <code>net/http</code> + <code>database/sql</code> là xong; với Rust, lựa chọn ở bước này ảnh hưởng đến cả service về sau.
-  </div>
-</section>
-
-<!-- 12. ĐIỂM ĐAU -->
-<section>
-  <span class="eyebrow">10 — Nhìn thẳng</span>
-  <h2>Điểm đau thực tế, không tô hồng</h2>
-  <table>
-    <tr><th style="width:26%">Vấn đề</th><th style="width:44%">Biểu hiện</th><th style="width:30%">Giảm nhẹ được không</th></tr>
-    <tr>
-      <td><strong>Thời gian compile</strong></td>
-      <td>Clean build của service vừa tính bằng phút; CI chậm hơn Go đáng kể</td>
-      <td>Một phần: <code>sccache</code>, chia crate, <code>cargo check</code> khi dev</td>
-    </tr>
-    <tr>
-      <td><strong>Ramp-up</strong></td>
-      <td>Dev mới mất nhiều tuần "đánh nhau" với borrow checker và lifetime</td>
-      <td>Không tránh được. Chỉ rút ngắn bằng mentor và code review</td>
-    </tr>
-    <tr>
-      <td><strong>Async khó</strong></td>
-      <td><code>Send</code>/<code>Sync</code> bound, lifetime trong async trait, signature framework dài và khó đọc</td>
-      <td>Một phần: theo khuôn mẫu sẵn, hạn chế generic tự viết</td>
-    </tr>
-    <tr>
-      <td><strong>Bẫy blocking</strong></td>
-      <td>Một lời gọi blocking trong async làm nghẽn thread của runtime — triệu chứng rất khó đoán</td>
-      <td>Có: quy ước <code>spawn_blocking</code> + lint, nhưng phải dạy</td>
-    </tr>
-    <tr>
-      <td><strong>Nhân sự</strong></td>
-      <td>Pool Rust ở VN nhỏ; nếu một người viết rồi nghỉ, phần đó thành vùng không ai dám sửa</td>
-      <td>Chỉ bằng cách luôn có ≥ 2 người cùng nắm</td>
-    </tr>
-    <tr>
-      <td><strong>Thư viện nội bộ</strong></td>
-      <td>SDK, client, middleware chuẩn của team đang viết cho Go — phải làm lại cho Rust</td>
-      <td>Có, nhưng là công sức cộng thêm cần tính vào</td>
-    </tr>
-  </table>
-  <aside class="notes">
-    Đừng bỏ slide này để tiết kiệm thời gian. Trình bày một công nghệ mới mà không có slide nhược điểm thì phần lộ trình mất hết độ tin cậy.
-  </aside>
-</section>
-
-<!-- 13. LỘ TRÌNH -->
-<section>
-  <span class="eyebrow">11 — Lộ trình</span>
-  <h2>Lộ trình đánh giá, có cổng quyết định</h2>
-  <p class="small muted" style="margin-top:-0.4em">Mỗi phase kết thúc bằng một cổng. Không qua cổng thì dừng — và dừng là một kết quả hợp lệ, không phải thất bại.</p>
-
-  <div class="phase">
-    <div class="phase-tag">Phase 0<br>2–3 tuần</div>
-    <div class="phase-body">
-      <strong>Học &amp; khảo sát</strong> — 2 người, mỗi tuần ~20% thời gian
-      <p>Đọc Rust Book, viết một CRUD nhỏ bằng Axum + sqlx. Đầu ra: báo cáo cảm nhận + ước lượng thời gian học thật.</p>
+    <h3 style="margin-top:52px; font-size:1.25rem">Cách migrate an toàn</h3>
+    <p class="muted small" style="max-width:72ch">Migrate theo từng lát cắt, không viết lại một lần. Mỗi bước đều có thể đảo ngược nếu có vấn đề.</p>
+    <div class="grid g4" style="margin-top:18px">
+      <div class="card"><h3>Strangler fig</h3><p class="small muted">Đặt gateway trước hệ thống, chuyển từng endpoint sang Rust; phần còn lại vẫn chạy Python.</p></div>
+      <div class="card"><h3>Giữ contract</h3><p class="small muted">Chốt OpenAPI của API hiện tại và chạy contract test cho cả hai bên.</p></div>
+      <div class="card"><h3>Chạy song song</h3><p class="small muted">Dùng shadow traffic hoặc canary, so sánh response và latency trước khi cắt.</p></div>
+      <div class="card"><h3>Rollback sẵn sàng</h3><p class="small muted">Dùng feature flag hoặc trọng số route để quay về Python trong vài phút.</p></div>
     </div>
+    <div class="note warn">Rủi ro chính đến từ việc <strong>cắt chuyển đột ngột</strong>, nên luôn phải có đường lui.</div>
   </div>
-  <div class="gate"><strong>Cổng 0:</strong> team có thấy đủ khả thi để bỏ công làm PoC đo đạc không?</div>
-
-  <div class="phase">
-    <div class="phase-tag">Phase 1<br>3–4 tuần</div>
-    <div class="phase-body">
-      <strong>PoC có số liệu</strong> — chọn một service nhỏ, không critical
-      <p>Viết lại bằng Rust, chạy cùng bộ load test với bản Go. Đo: p99/p999, RSS, CPU, throughput, thời gian build CI, số dòng code.</p>
-    </div>
-  </div>
-  <div class="gate"><strong>Cổng 1:</strong> Rust có vượt Go quá ngưỡng đặt trước <em>trước khi đo</em> không? (ví dụ: p99 giảm ≥ 30% <em>hoặc</em> RAM giảm ≥ 40%)</div>
-
-  <div class="phase">
-    <div class="phase-tag">Phase 2<br>1–2 tháng</div>
-    <div class="phase-body">
-      <strong>Pilot nội bộ</strong> — chạy shadow traffic song song bản Go
-      <p>Đo thêm phần vận hành: alert, debug, hotfix mất bao lâu; và thời gian onboard người thứ ba vào codebase đó.</p>
-    </div>
-  </div>
-  <div class="gate"><strong>Cổng 2:</strong> vận hành được không? Người thứ ba có sửa được khi tác giả không có mặt?</div>
-
-  <div class="phase">
-    <div class="phase-tag">Phase 3<br>1 tuần</div>
-    <div class="phase-body">
-      <strong>Quyết định</strong> — ba khả năng, viết thành tài liệu
-      <p><span class="tick">a)</span> Dùng Rust cho một nhóm bài toán cụ thể, có tiêu chí rõ &nbsp;·&nbsp; <span class="cross">b)</span> Dừng, giữ Go &nbsp;·&nbsp; <span style="color:var(--warn)">c)</span> Hoãn, xem lại sau 6 tháng</p>
-    </div>
-  </div>
-
-  <div class="callout" style="font-size:0.7em">
-    <strong>Ràng buộc xuyên suốt:</strong> không có service nào đang trong lộ trình Python → Go bị chuyển hướng. Rust chỉ được xét cho bài toán mới hoặc phần CPU-bound tách riêng được.
-  </div>
-  <aside class="notes">
-    Điểm quan trọng nhất của slide này: ngưỡng ở Cổng 1 phải chốt TRƯỚC khi đo. Nếu đo xong mới đặt ngưỡng thì kết quả sẽ luôn được uốn theo kỳ vọng của người làm PoC.
-  </aside>
 </section>
 
-<!-- 14. KẾT LUẬN -->
-<section>
-  <span class="eyebrow">12 — Chốt lại</span>
-  <h2>Kết luận &amp; đề xuất bước tiếp theo</h2>
-  <ul class="small">
-    <li>Rust đã chín: hạ tầng lớn dùng thật, framework ổn định, tooling tốt (<code>cargo</code>, <code>rust-analyzer</code>)</li>
-    <li>Điều Rust đổi lại rất cụ thể: <strong>compile time và thời gian học</strong>, lấy về <strong>tail latency phẳng, RAM thấp, một lớp bug bị chặn ở compile time</strong></li>
-    <li>Với core API I/O-bound hiện tại, <strong>Go vẫn là lựa chọn đúng</strong> — lộ trình Python → Go không có gì phải xét lại</li>
-    <li>Chỗ Rust có thể đáng giá: phần CPU-bound tách riêng được, proxy/gateway, service giữ cache in-memory lớn</li>
-  </ul>
-  <div class="callout">
-    <strong>Đề xuất duy nhất của buổi này:</strong> duyệt <strong>Phase 0</strong> — 2 người, 2–3 tuần, ~20% thời gian, đầu ra là một báo cáo. Không cam kết gì thêm ngoài phase đó.
+<!-- ĐỀ XUẤT -->
+<section id="de-xuat">
+  <div class="wrap">
+    <span class="eyebrow">08 — Chốt lại</span>
+    <h2>Đề xuất và bước tiếp theo</h2>
+    <p class="lead">Ba quyết định cần có khi kết thúc buổi trình bày.</p>
+
+    <div class="steps">
+      <div class="step">
+        <div class="sn">1</div>
+        <div>
+          <h3>Đồng ý nguyên tắc</h3>
+          <p class="small muted" style="margin:0">Chuyển đổi dần, không viết lại toàn bộ. Giữ nguyên contract API ở mỗi bước. Service AI/data ở ngoài phạm vi.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="sn">2</div>
+        <div>
+          <h3>Duyệt ngân sách thời gian học</h3>
+          <p class="small muted" style="margin:0">Đây là điều kiện tiên quyết, không phải chi tiết phụ: 2 người, 3–4 tuần ở giai đoạn Chuẩn bị, trước khi đụng vào service thật.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="sn">3</div>
+        <div>
+          <h3>Thống nhất số liệu baseline</h3>
+          <p class="small muted" style="margin:0 0 10px">Không có baseline thì không so sánh được kết quả pilot. Ba con số cần chốt trước:</p>
+          <p class="small" style="margin:0; display:flex; gap:8px; flex-wrap:wrap">
+            <span class="todo">p99 latency hiện tại</span>
+            <span class="todo">CPU / RAM mỗi pod</span>
+            <span class="todo">chi phí hạ tầng mỗi tháng</span>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="note">Nếu một trong ba quyết định trên không được duyệt — nhất là quyết định số 2 — <strong>nên dừng ở đây thay vì bắt đầu rồi bỏ dở</strong>. Một service Rust viết nửa chừng không ai maintain được là kết quả tệ hơn việc giữ nguyên Python.</div>
   </div>
-  <p class="xsmall muted" style="margin-top:1.2em">
-    Nguồn tham khảo: blog.rust-lang.org &amp; releases.rs (phiên bản Rust) · InfoQ, Phoronix (Rust 1.100, 11/2026) · docs.rs, crates.io (phiên bản crate) · encore.dev, rustify.rs (so sánh framework và Go vs Rust) · TechEmpower Framework Benchmarks · JetBrains State of Rust 2025 · Discord engineering blog (Read States)
-  </p>
-  <aside class="notes">
-    Kết bài bằng đúng một câu hỏi: có duyệt Phase 0 không? Đừng mở lại tranh luận ngôn ngữ ở phút cuối.
-  </aside>
 </section>
 
-</div>
-</div>
+<footer>
+  <div class="wrap">
+    Đề xuất kỹ thuật &middot; Team API &middot; Tháng 12/2026 &nbsp;·&nbsp;
+    Phiên bản Rust và crate đối chiếu từ blog.rust-lang.org, docs.rs và crates.io (Rust 1.100 phát hành 12/11/2026; Axum 0.8.x; Actix-web 4.12.x).
+  </div>
+</footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/plugin/highlight/highlight.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/plugin/notes/notes.min.js"></script>
 <script>
-  Reveal.initialize({
-    hash: true,
-    slideNumber: 'c/t',
-    transition: 'slide',
-    transitionSpeed: 'fast',
-    width: 1280,
-    height: 720,
-    margin: 0.06,
-    minScale: 0.2,
-    maxScale: 1.6,
-    plugins: [ RevealHighlight, RevealNotes ]
+(function () {
+  'use strict';
+
+  /* ---- Tabs ---- */
+  var tabs = document.querySelectorAll('.tab');
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      tabs.forEach(function (o) {
+        o.setAttribute('aria-selected', 'false');
+        var p = document.getElementById(o.dataset.p);
+        if (p) p.hidden = true;
+      });
+      t.setAttribute('aria-selected', 'true');
+      var panel = document.getElementById(t.dataset.p);
+      if (panel) panel.hidden = false;
+    });
   });
+
+  /* ---- Roadmap phases ---- */
+  var phases = document.querySelectorAll('.ph');
+  phases.forEach(function (b) {
+    b.addEventListener('click', function () {
+      phases.forEach(function (o) {
+        o.setAttribute('aria-expanded', 'false');
+        var body = document.getElementById(o.dataset.ph);
+        if (body) body.hidden = true;
+      });
+      b.setAttribute('aria-expanded', 'true');
+      var body = document.getElementById(b.dataset.ph);
+      if (body) body.hidden = false;
+    });
+  });
+
+  /* ---- Scrollspy ---- */
+  var links = Array.prototype.slice.call(document.querySelectorAll('.nav-links a'));
+  var sections = links.map(function (a) {
+    return document.querySelector(a.getAttribute('href'));
+  }).filter(Boolean);
+
+  function spy() {
+    // The active link is the last section whose top has passed under the nav.
+    // Picking one winner per scroll avoids two links lighting up at once.
+    var line = 140, current = -1;
+    for (var i = 0; i < sections.length; i++) {
+      if (sections[i].getBoundingClientRect().top <= line) current = i;
+    }
+    links.forEach(function (a) { a.classList.remove('active'); });
+    if (current >= 0) links[current].classList.add('active');
+  }
+
+  if (sections.length) {
+    var ticking = false;
+    window.addEventListener('scroll', function () {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(function () { spy(); ticking = false; });
+    }, { passive: true });
+    spy();
+  }
+
+  /* ---- GIL simulation ---- */
+  var SLOTS = 12, THREADS = 3;
+  var host = document.getElementById('gilThreads');
+  var playBtn = document.getElementById('gilPlay');
+  var modeBtn = document.getElementById('gilMode');
+  var parallel = false, timer = null, step = 0;
+
+  function build() {
+    if (!host) return;
+    host.innerHTML = '';
+    for (var t = 0; t < THREADS; t++) {
+      var row = document.createElement('div');
+      row.className = 'thread';
+      var name = document.createElement('div');
+      name.className = 'tn';
+      name.textContent = (parallel ? 'task ' : 'thread ') + (t + 1);
+      var track = document.createElement('div');
+      track.className = 'track';
+      track.dataset.t = String(t);
+      row.appendChild(name);
+      row.appendChild(track);
+      host.appendChild(row);
+    }
+  }
+
+  function render(upto) {
+    var tracks = host.querySelectorAll('.track');
+    for (var t = 0; t < tracks.length; t++) {
+      tracks[t].innerHTML = '';
+      for (var s = 0; s < upto; s++) {
+        var d = document.createElement('div');
+        // With the GIL, only one thread runs per time slice (round robin).
+        // Without it, every worker runs in every slice.
+        var running = parallel || (s % THREADS === t);
+        d.className = 'slot ' + (running ? 'run' : 'wait');
+        d.style.left = (s * (100 / SLOTS)) + '%';
+        d.style.width = (100 / SLOTS) + '%';
+        tracks[t].appendChild(d);
+      }
+    }
+  }
+
+  function stop() {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (playBtn) {
+      playBtn.setAttribute('aria-pressed', 'false');
+      playBtn.textContent = 'Chạy mô phỏng';
+    }
+  }
+
+  function play() {
+    stop();
+    step = 0;
+    render(0);
+    if (playBtn) {
+      playBtn.setAttribute('aria-pressed', 'true');
+      playBtn.textContent = 'Dừng';
+    }
+    timer = setInterval(function () {
+      step++;
+      render(step);
+      if (step >= SLOTS) stop();
+    }, 230);
+  }
+
+  if (playBtn) {
+    playBtn.addEventListener('click', function () {
+      if (timer) { stop(); } else { play(); }
+    });
+  }
+
+  if (modeBtn) {
+    modeBtn.addEventListener('click', function () {
+      parallel = !parallel;
+      modeBtn.setAttribute('aria-pressed', parallel ? 'true' : 'false');
+      modeBtn.textContent = parallel ? 'Quay lại Python (có GIL)' : 'Chuyển sang Rust (không GIL)';
+      var cap = document.getElementById('gilCaption');
+      if (cap) {
+        cap.textContent = parallel
+          ? 'Ba task Rust trên Tokio, tác vụ CPU-bound — chạy song song'
+          : 'Ba thread Python, tác vụ CPU-bound';
+      }
+      build();
+      render(SLOTS);
+      stop();
+    });
+  }
+
+  build();
+  render(SLOTS);
+})();
 </script>
 </body>
 </html>
